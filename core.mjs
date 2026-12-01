@@ -1,3 +1,4 @@
+import {lessons} from './lessons.mjs?v=20261126-1';
 export const dateKey=(date=new Date())=>`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
 export const initialState=()=>({version:1,count:4,accent:'en-GB',rate:0.85,sessions:{},saved:[]});
 export function lessonForDay(state,date,total){
@@ -23,9 +24,10 @@ export function streak(state,today=new Date()){
   if(!state.sessions[dateKey(day)]?.complete) day.setDate(day.getDate()-1);
   while(state.sessions[dateKey(day)]?.complete){count++;day.setDate(day.getDate()-1);}return count;
 }
-export function validState(s,total=7){
+export function validState(s,total=lessons.length){
   if(!s||s.version!==1||![3,4,5].includes(s.count)||!['en-GB','en-US'].includes(s.accent)||![0.7,0.85,1].includes(s.rate)||!Array.isArray(s.saved)||!s.sessions||typeof s.sessions!=='object'||Array.isArray(s.sessions)) return false;
   if(!s.saved.every(w=>typeof w==='string')) return false;
+  if(s.difficult!==undefined&&(!Array.isArray(s.difficult)||new Set(s.difficult).size!==s.difficult.length||!s.difficult.every(w=>lessons.some(l=>l.words.some(x=>x.word===w)))))return false;
   if(s.lastSavedAt!==undefined&&(!Number.isFinite(s.lastSavedAt)||s.lastSavedAt<=0))return false;
   if(s.spelling!==undefined){
     if(!s.spelling||typeof s.spelling!=='object'||Array.isArray(s.spelling))return false;

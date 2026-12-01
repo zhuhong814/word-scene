@@ -56,3 +56,20 @@ body:has(dialog[open]){overflow:hidden}
 .cloud-panel input{display:block;width:100%;box-sizing:border-box;margin:10px 0 14px;padding:12px;border:1px solid var(--line,#ddd);border-radius:10px;font:inherit;background:var(--paper,#fff);color:inherit}.cloud-panel .modal-actions{flex-wrap:wrap}.cloud-panel p{overflow-wrap:anywhere}.cloud-conflict{border-top:1px solid var(--line,#ddd);margin-top:18px;padding-top:12px}#cloud-badge{font-size:12px;white-space:nowrap}@media(max-width:600px){.topbar{gap:8px}.topbar .pill{font-size:10px;padding:8px}.mobile-brand span{display:none}}
 
 .cloud-panel{scroll-margin-top:90px}.cloud-help{margin-top:18px}.cloud-help summary{cursor:pointer;font-weight:600}.cloud-help form{margin-top:12px}
+
+/* Keep optional review tools out of the core memory content. */
+.word-extras,.review-meta,.review-links{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.compact-word .word-extras{flex-wrap:nowrap}
+.word-extras .text-btn{font-size:11px;padding:3px 0;margin:0;min-height:25px}
+.difficult-toggle[aria-pressed=true]{color:#95613e}
+.vocabulary-filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.vocabulary-filters [aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.review-meta{margin-bottom:14px}
+.review-meta .difficult-toggle{font-size:12px}
+.review-links .text-btn{font-size:12px}
+.expansion-entry{position:relative;padding:17px 44px 17px 0;border-bottom:1px solid var(--line)}
+.expansion-entry h3{font:500 20px/1.6 var(--serif);margin-top:7px}
+.expansion-entry .icon-btn{position:absolute;right:0;top:24px}
+.expansion-panel .compact-example p{flex:1;font:17px/1.7 var(--serif)}
+#record-download:not([hidden]){display:inline-block;margin-bottom:12px}
+.course-preview{margin:20px 0;padding-top:14px;border-top:1px solid var(--line)}.course-preview summary{font-size:13px;cursor:pointer;color:var(--green)}.course-preview .prose{margin-top:16px}

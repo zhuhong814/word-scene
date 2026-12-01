@@ -1,3 +1,4 @@
+import {nextLessons} from './lessons-next.mjs?v=20261126-1';
 const w=(word,ipa,pos,meaning,definition,memory,example,translation)=>({word,ipa,pos,meaning,definition,memory,example,translation});
 export const lessons=[
   {id:'city',title:'城市里的小小绿洲',english:'A little green in the city',category:'城市与环境',scene:'和朋友聊聊，你理想中的社区。',color:'green',words:[
@@ -91,4 +92,5 @@ export const lessons=[
     {q:'What is Lin responsible for?',options:['Improving the contact page.','Hiring new designers.','Answering every phone call.'],answer:0,why:'第一段说明，她负责查看联系页面并提出让它更清楚的建议。'},
     {q:'How does Lin respond to her colleagues?',options:['She ignores their comments.','She includes both suggestions.','She cancels the meeting.'],answer:1,why:'第二段说 Lin 在展示设计前加入了两位同事的建议。'}
   ],prompt:'Describe a time someone gave you useful advice.',starter:'I had an opportunity to… My responsibility was… The feedback helped me…'}
+  ,...nextLessons
 ];

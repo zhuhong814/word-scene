@@ -1,11 +1,11 @@
-import {validState} from './core.mjs?v=20261110-7';
+import {validState} from './core.mjs?v=20261126-1';
 
 export const cloudMetaKey='wordscene-cloud-v1';
 export function hasLearning(state){
-  return state.saved.length>0||Object.keys(state.spelling||{}).length>0||Object.values(state.sessions).some(s=>s.learned.length||Object.keys(s.answers).length||s.read||s.complete);
+  return (state.difficult?.length||0)>0||state.saved.length>0||Object.keys(state.spelling||{}).length>0||Object.values(state.sessions).some(s=>s.learned.length||Object.keys(s.answers).length||s.read||s.complete);
 }
 export function signature(state){
-  const copy=structuredClone(state);delete copy.lastSavedAt;
+  const copy=structuredClone(state);delete copy.lastSavedAt;if(!copy.difficult?.length)delete copy.difficult;
   // Opening a new day creates an empty session; that is not a learning edit.
   for(const [day,s] of Object.entries(copy.sessions))if(!s.learned.length&&!Object.keys(s.answers).length&&!s.read&&!s.complete)delete copy.sessions[day];
   function sorted(v){return Array.isArray(v)?v.map(sorted):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,sorted(v[k])])):v;}

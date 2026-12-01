@@ -1,4 +1,4 @@
-import {initialState,validState} from './core.mjs?v=20261110-7';
+import {initialState,validState} from './core.mjs?v=20261126-1';
 export const storageKey='wordscene-v1';
 export function loadProgress(storage){
   try{
@@ -29,4 +29,10 @@ export function recordSpelling(state,word,correct,assisted,now=Date.now()){
   state.spelling??={};
   const old=state.spelling[word]||{attempts:0,correct:0,assisted:0,lastAt:now};
   state.spelling[word]={attempts:old.attempts+1,correct:old.correct+(correct&&!assisted?1:0),assisted:old.assisted+(correct&&assisted?1:0),lastAt:now};
+}
+
+export function toggleDifficult(state,word){
+  const current=state.difficult||[],marked=!current.includes(word);
+  state.difficult=marked?[...current,word]:current.filter(w=>w!==word);
+  return marked;
 }

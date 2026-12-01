@@ -1,5 +1,5 @@
-import {cloudConfig} from './cloud-config.js?v=20261110-7';
-import {CloudProgress} from './cloud.mjs?v=20261110-7';
+import {cloudConfig} from './cloud-config.js?v=20261126-1';
+import {CloudProgress} from './cloud.mjs?v=20261126-1';
 
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let store,client,context,loginEmail='';
