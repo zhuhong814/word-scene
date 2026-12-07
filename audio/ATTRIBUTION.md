@@ -1,7 +1,7 @@
 # Wordscene pronunciation audio
 
-The MP3 clips are synthesized from Wordscene’s English words and example
-sentences using [Piper TTS](https://github.com/OHF-Voice/piper1-gpl).
+The MP3 clips are synthesized from Wordscene’s English words, example
+sentences, and passages using [Piper TTS](https://github.com/OHF-Voice/piper1-gpl).
 
 - British English uses Bryce Beattie’s Cori (medium) voice, trained on
   public-domain [LibriVox](https://librivox.org/) recordings.

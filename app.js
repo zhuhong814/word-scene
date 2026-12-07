@@ -7,6 +7,7 @@ import {loadProgress,persistProgress,checkSpelling,recordSpelling,toggleDifficul
 
 import {expansions} from './word-expansion.mjs?v=20261126-1';
 import {VoiceRecording} from './recording.mjs?v=20261126-1';
+import {storySentences} from './story-audio.mjs?v=20261207-2';
 
 const $=s=>document.querySelector(s);
 const browserStorage={getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)};
@@ -18,7 +19,7 @@ let state=loaded.state,storageIssue=loaded.issue,saveFailed=false;
 const hadToday=!!state.sessions[dateKey()];
 let today=dateKey(),session=sessionFor(state,today,lessons.length),showTranslation=false,activeWord=0;
 let spellWord=null,spellIndex=null,spellAssisted=false,spellSubmitted=false;
-let utterance=null,speechRun=0,recorder=null,recordUrl=null,vocabularyFilter='all';
+let speechRun=0,recorder=null,recordUrl=null,vocabularyFilter='all';
 const pronunciation=new Audio();
 pronunciation.preload='none';
 const dialog=$('#modal');
@@ -43,12 +44,9 @@ function stopSpeech(){
     pronunciation.removeAttribute('src');
     pronunciation.load();
   }
-  const synth=window.speechSynthesis;
-  if(synth?.speaking||synth?.pending)synth.cancel();
-  utterance=null;
   speechStatus('播放已停止');
 }
-function playPronunciation(word,kind){
+function playPronunciation(clip){
   if(recorder&&recorder.phase!=='idle'){toast('请先结束录音，再播放示范。');return;}
   stopSpeech();
   $('#record-playback')?.pause();
@@ -64,7 +62,7 @@ function playPronunciation(word,kind){
   }
   pronunciation.onended=()=>{if(run===speechRun)speechStatus('示范播放完成');};
   pronunciation.onerror=failed;
-  pronunciation.src=`./audio/${accent}/${word}-${kind}.mp3`;
+  pronunciation.src=`./audio/${accent}/${clip}.mp3`;
   pronunciation.defaultPlaybackRate=rate;
   pronunciation.playbackRate=rate;
   speechStatus('正在加载音频…');
@@ -72,21 +70,6 @@ function playPronunciation(word,kind){
   pronunciation.play().then(()=>{
     if(run===speechRun&&!pronunciation.ended)speechStatus(`正在播放 · ${accent==='en-GB'?'英音':'美音'} · ${rate}×`);
   },failed);
-}
-function speak(text){
-  if(recorder&&recorder.phase!=='idle'){toast('请先结束录音，再播放示范。');return;}
-  if(!window.speechSynthesis){toast('此浏览器不支持系统朗读，请使用 Safari 或 Chrome。');return;}
-  stopSpeech();const run=speechRun;const synth=window.speechSynthesis;
-  // Short utterances avoid the long-text cutoff found in some mobile voices.
-  const chunks=text.match(/[^.!?]+[.!?]+[””"']?|[^.!?]+$/g)||[text];let index=0;
-  function next(){if(run!==speechRun)return;if(index===chunks.length){speechStatus('示范播放完成');return;}
-    utterance=new SpeechSynthesisUtterance(chunks[index++]);utterance.lang=state.accent;utterance.rate=state.rate;
-    const voices=synth.getVoices();const preferred=voices.find(v=>v.lang.replace('_','-')===state.accent&&/Daniel|Samantha|Google|Natural/i.test(v.name))||voices.find(v=>v.lang.replace('_','-')===state.accent);
-    if(preferred)utterance.voice=preferred;
-    utterance.onstart=()=>speechStatus(`正在朗读 · ${state.accent==='en-GB'?'英音':'美音'} · ${state.rate}×`);
-    utterance.onend=next;utterance.onerror=e=>{if(!['canceled','interrupted'].includes(e.error)){speechStatus('播放失败，请检查设备的英语语音与媒体音量。');toast('系统朗读不可用，请检查英语语音与媒体音量。');}};
-    synth.speak(utterance);
-  }synth.resume();next();
 }
 const current=()=>session?lessons[session.lesson]:null;
 const words=()=>current()?.words.slice(0,session.count)||[];
@@ -111,13 +94,13 @@ function highlight(text){const active=words().map(w=>w.word);return esc(text).re
 function header(eyebrow,title,sub){return `<div class="page-intro"><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p class="sub">${sub}</p></div>`;}
 function story(){
   if(!session)return noSession();const l=current(),paragraphs=passage(l,session.count),length=paragraphs.map(p=>p[0]).join(' ').split(/\s+/).length;
-  return `${header('02 / WORDS IN CONTEXT','走进一个故事','点一下绿色单词，就能想起它的含义。')}<section class="reading-card"><div class="eyebrow">${l.category} · ${length} WORDS</div><h2 class="story-title">${l.english}</h2><p class="sub">${l.title}</p><div class="reading-toolbar"><div class="reading-tools"><button class="secondary" data-action="say-story">${icon('sound')} 听全文</button><button class="icon-btn" data-action="stop" aria-label="停止朗读">${icon('stop')}</button></div><button class="toggle" data-action="translate" aria-pressed="${showTranslation}">${showTranslation?'隐藏':'显示'}中文</button></div><p class="speech-status" role="status">系统英语示范 · 可在设置中调整语速与口音</p><div class="prose">${paragraphs.map(([en,zh])=>`<p>${highlight(en)}</p>${showTranslation?`<p class="translation">${zh}</p>`:''}`).join('')}</div><p class="hint">原创学习短文 · 雅思主题练习，非官方试题</p></section>
+  return `${header('02 / WORDS IN CONTEXT','走进一个故事','点一下绿色单词，就能想起它的含义。')}<section class="reading-card"><div class="eyebrow">${l.category} · ${length} WORDS</div><h2 class="story-title">${l.english}</h2><p class="sub">${l.title}</p><div class="reading-toolbar"><div class="reading-tools"><button class="secondary" data-action="say-story">${icon('sound')} 听全文</button><button class="icon-btn" data-action="stop" aria-label="停止朗读">${icon('stop')}</button></div><button class="toggle" data-action="translate" aria-pressed="${showTranslation}">${showTranslation?'隐藏':'显示'}中文</button></div><p class="speech-status" role="status">点击播放全文 · 可在设置中调整语速与口音</p><div class="prose">${paragraphs.map(([en,zh])=>`<p>${highlight(en)}</p>${showTranslation?`<p class="translation">${zh}</p>`:''}`).join('')}</div><p class="hint">原创学习短文 · 雅思主题练习，非官方试题</p></section>
   <section class="panel"><div class="eyebrow">A QUICK CHECK</div><h2 style="margin-top:8px">你读懂了吗？</h2><p>两道小题，把意思读进去。</p>${l.questions.map((q,i)=>question(q,i)).join('')}</section><a class="primary full" href="#speak">接下来，读给自己听 ${icon('arrow')}</a>`;
 }
 function question(q,i){const selected=session.answers[i],answered=selected!==undefined;return `<div class="question"><h3>${String(i+1).padStart(2,'0')} / ${q.q}</h3>${q.options.map((o,j)=>`<button class="option ${answered&&j===q.answer?'correct':''} ${answered&&selected===j&&j!==q.answer?'wrong':''}" data-action="answer" data-question="${i}" data-answer="${j}" ${answered?'disabled':''}><span>${answered&&j===q.answer?'✓':String.fromCharCode(65+j)}</span>${o}</button>`).join('')}${answered?`<p class="feedback">${selected===q.answer?'答对了。':'再看一次原文：'}${q.why}</p>`:''}</div>`;}
 function voiceControls(){return `<div class="speech-controls"><label>口音 <select data-setting="accent" aria-label="发音口音"><option value="en-GB" ${state.accent==='en-GB'?'selected':''}>英式</option><option value="en-US" ${state.accent==='en-US'?'selected':''}>美式</option></select></label><label>语速 <select data-setting="rate" aria-label="朗读语速">${[0.7,0.85,1].map(n=>`<option value="${n}" ${state.rate===n?'selected':''}>${n}×</option>`).join('')}</select></label><button class="secondary" data-action="stop">停止播放</button></div>`;}
 function reading(){
-  if(!session)return noSession();const l=current();const sentences=passage(l,session.count).flatMap(p=>p[0].match(/[^.!?]+[.!?]+[””"']?/g)||[p[0]]);
+  if(!session)return noSession();const l=current(),sentences=storySentences(l,session.count);
   return `${header('03 / MAKE IT YOURS','把英语说出来','先听，再跟读。最后，用自己的话说一次。')}<section class="panel"><h2>跟着声音，找到节奏</h2>${voiceControls()}<p class="speech-status" role="status">点击每句话右侧的按钮，听一句、跟读一句。</p>${sentences.map((s,i)=>`<div class="practice-sentence"><p>${highlight(s.trim())}</p><button class="icon-btn" data-action="say-sentence" data-index="${i}" aria-label="朗读第 ${i+1} 句">${icon('sound')}</button></div>`).join('')}</section>
   <section class="panel"><div class="eyebrow">YOUR TURN</div><h2 style="margin-top:9px">换成你的故事</h2><p style="font-family:var(--serif);font-size:18px;color:var(--ink)">${l.prompt}</p><div class="memory-box"><h3>试着这样开始</h3><p style="font-family:var(--serif);color:var(--ink);font-size:16px">${l.starter}</p></div><p>用今天至少 2 个词说 30–60 秒。不必背诵，表达自己的想法就好。</p><div class="speech-controls"><button class="secondary" data-action="record">${icon('mic')} 录下我的朗读</button><button class="secondary" data-action="end-record" hidden>结束录音</button></div><p id="record-status" class="hint">${isSecureContext?'录音仅用于本次回听；离开页面即清除，不上传、不评分。':'当前为局域网 HTTP，可直接开口跟读。录音需通过 HTTPS 地址访问。'}</p><audio id="record-playback" controls playsinline preload="metadata" hidden style="width:100%;margin:12px 0"></audio><a id="record-download" class="text-btn" hidden>保存这段录音 ↗</a><button class="secondary full" data-action="read-done">${session.read?icon('check'):icon('mic')} ${session.read?'已完成一次开口练习':'我已跟读，并试着自己表达'}</button></section>
   <section class="panel"><h2>收好今天的一点进步</h2><div class="checklist">${session.learned.length===session.count?'✓':'○'} 单词学习 ${session.learned.length} / ${session.count}<br>${Object.keys(session.answers).length===2?'✓':'○'} 阅读理解 ${Object.keys(session.answers).length} / 2<br>${session.read?'✓':'○'} 完成开口练习</div><button class="primary full" data-action="finish" ${!canComplete(session)||session.complete?'disabled':''}>${session.complete?'今日已完成 ✓':'完成今日学习'} ${icon('arrow')}</button>${session.complete?`<div class="completion"><h3>今天的你，又向前了一小步。</h3><p>${session.lesson===lessons.length-1?'全部场景已学完，接下来去词本巩固吧。':'明天继续下一个生活场景。今天也可以回到词本复习。'}</p></div>`:'<p class="hint">完成上面三步即可打卡；理解题答错也能通过解析继续学习。</p>'}</section>`;
@@ -152,7 +135,7 @@ function openExpansion(word,index=null){
   const [synonym,related,note,example]=expansions[word];
   showModal(`<div class="modal-inner expansion-panel">${modalTop('A LITTLE FURTHER')}<h2 class="word-title">${word}</h2><p class="sub">多认识一点，把表达连起来。</p><div class="expansion-entry"><span class="eyebrow">近义表达 · 注意语境</span><h3>${synonym}</h3><button class="icon-btn" data-action="say-expansion" data-word="${word}" data-kind="synonym" aria-label="朗读近义表达">${icon('sound')}</button></div><div class="expansion-entry"><span class="eyebrow">关联表达</span><h3>${related}</h3><button class="icon-btn" data-action="say-expansion" data-word="${word}" data-kind="related" aria-label="朗读关联表达">${icon('sound')}</button></div><div class="memory-box"><h3>怎么区分与使用</h3><p>${note}</p></div><div class="compact-example"><p>${example}</p><button class="icon-btn" data-action="say-expansion" data-word="${word}" data-kind="extra-example" aria-label="朗读扩展例句">${icon('sound')}</button></div><p class="speech-status" role="status"></p><p class="hint">扩展词不计入每天的新词数；近义表达不能在所有句子里互换。</p><button class="primary full" data-action="expansion-back" data-word="${word}" data-index="${index??''}">回到词卡 →</button></div>`);
 }
-function settings(){showModal(`<div class="modal-inner">${modalTop('MAKE IT YOUR DAILY RITUAL')}<h2 style="margin-top:22px;font-weight:500">找到自己的节奏</h2><div class="settings-row"><label>每天学几个词？<select data-setting="count">${[3,4,5].map(n=>`<option value="${n}" ${state.count===n?'selected':''}>${n} 个词</option>`).join('')}</select></label><p>开始学习后，当天词数固定。修改将应用于下一节新课。</p></div>${voiceControls()}<div class="settings-copy"><strong>为什么先从雅思主题开始？</strong><br>日常生活、教育、城市和环境话题容易与你的经历连接，适合练习“把词用出来”。这些词也能为托福打基础；本版不模拟整套考试，目标院校的考试要求应优先考虑。</div><div class="settings-copy"><strong>在手机上使用</strong><br>同一 Wi-Fi 下可用电脑的局域网地址。HTTPS 部署后，iPhone 可在 Safari 的分享菜单中添加到主屏幕；Android 可使用浏览器的安装或添加到主屏幕功能。<br><br>进度自动保存在当前浏览器。到“足迹”登录邮箱后可同步云端；清除网站数据后需重新登录。更换网址前请先导出本机记录，在新网址恢复备份并确认云端已保存。</div><div class="modal-actions"><button class="secondary" data-action="export">导出进度</button><button class="secondary" data-action="import">恢复备份</button></div><input id="import-file" type="file" accept="application/json,.json" hidden><p id="offline-status" class="hint">${isSecureContext?'首次打开后会缓存课程，离线时系统声音取决于设备。':'局域网 HTTP 不支持离线安装；请保持电脑服务开启。'}</p></div>`);}
+function settings(){showModal(`<div class="modal-inner">${modalTop('MAKE IT YOUR DAILY RITUAL')}<h2 style="margin-top:22px;font-weight:500">找到自己的节奏</h2><div class="settings-row"><label>每天学几个词？<select data-setting="count">${[3,4,5].map(n=>`<option value="${n}" ${state.count===n?'selected':''}>${n} 个词</option>`).join('')}</select></label><p>开始学习后，当天词数固定。修改将应用于下一节新课。</p></div>${voiceControls()}<div class="settings-copy"><strong>为什么先从雅思主题开始？</strong><br>日常生活、教育、城市和环境话题容易与你的经历连接，适合练习“把词用出来”。这些词也能为托福打基础；本版不模拟整套考试，目标院校的考试要求应优先考虑。</div><div class="settings-copy"><strong>在手机上使用</strong><br>同一 Wi-Fi 下可用电脑的局域网地址。HTTPS 部署后，iPhone 可在 Safari 的分享菜单中添加到主屏幕；Android 可使用浏览器的安装或添加到主屏幕功能。<br><br>进度自动保存在当前浏览器。到“足迹”登录邮箱后可同步云端；清除网站数据后需重新登录。更换网址前请先导出本机记录，在新网址恢复备份并确认云端已保存。</div><div class="modal-actions"><button class="secondary" data-action="export">导出进度</button><button class="secondary" data-action="import">恢复备份</button></div><input id="import-file" type="file" accept="application/json,.json" hidden><p id="offline-status" class="hint">${isSecureContext?'首次打开后会缓存课程，朗读音频需联网。':'局域网 HTTP 不支持离线安装；请保持电脑服务开启。'}</p></div>`);}
 function spellingSummary(word){const r=state.spelling?.[word];return r?`提交 ${r.attempts} 次 · 独立拼对 ${r.correct} 次 · 提示后拼对 ${r.assisted} 次`:'还没有拼写练习记录';}
 function spellingProgress(){
   const entries=Object.entries(state.spelling||{}).filter(([word])=>spellingHints[word]);
@@ -225,9 +208,9 @@ document.addEventListener('click',event=>{
     case 'difficult':{const marked=toggleDifficult(state,word);save();button.setAttribute('aria-pressed',String(marked));button.textContent=marked?'★ 已标易忘':'☆ 标为易忘';if(!dialog.open){const scroll=scrollY;render();scrollTo(0,scroll);}toast(marked?'已加入易忘词 / 错词本':'已取消易忘标记，学习记录仍保留');break;}
     case 'expansion':openExpansion(word,button.dataset.index!==undefined&&button.dataset.index!==''?Number(button.dataset.index):null);break;
     case 'expansion-back':openWord(word,button.dataset.index!==''?Number(button.dataset.index):null);break;
-    case 'say-expansion':if(w)playPronunciation(w.word,button.dataset.kind);break;
+    case 'say-expansion':if(w)playPronunciation(`${w.word}-${button.dataset.kind}`);break;
     case 'spell':openSpelling(word,button.dataset.index!==undefined&&button.dataset.index!==''?Number(button.dataset.index):null);break;
-    case 'spell-audio':playPronunciation(spellWord,'word');break;
+    case 'spell-audio':playPronunciation(`${spellWord}-word`);break;
     case 'spell-hint':spellAssisted=true;$('#spelling-hint').hidden=false;button.hidden=true;break;
     case 'spell-again':openSpelling(spellWord,spellIndex);break;
     case 'spell-back':openWord(spellWord,spellIndex);break;
@@ -236,10 +219,10 @@ document.addEventListener('click',event=>{
     case 'start':{const i=words().findIndex((_,i)=>!session.learned.includes(i));if(i<0)navigate('story');else openWord(words()[i].word,i);break;}
     case 'word':openWord(words()[Number(button.dataset.index)].word,Number(button.dataset.index));break;
     case 'lookup':if(w)openWord(word);break;
-    case 'say-word':if(w)playPronunciation(w.word,'word');break;
-    case 'say-example':if(w)playPronunciation(w.word,'example');break;
-    case 'say-story':speak(passage(current(),session.count).map(p=>p[0]).join(' '));break;
-    case 'say-sentence':{const lines=passage(current(),session.count).flatMap(p=>p[0].match(/[^.!?]+[.!?]+[””"']?/g)||[p[0]]);speak(lines[Number(button.dataset.index)]);break;}
+    case 'say-word':if(w)playPronunciation(`${w.word}-word`);break;
+    case 'say-example':if(w)playPronunciation(`${w.word}-example`);break;
+    case 'say-story':playPronunciation(`stories/${current().id}/full-${session.count}`);break;
+    case 'say-sentence':playPronunciation(`stories/${current().id}/sentence-${Number(button.dataset.index)+1}`);break;
     case 'stop':stopSpeech();break;
     case 'save-word':{state.saved=state.saved.includes(word)?state.saved.filter(x=>x!==word):[...state.saved,word];save();const index=activeWord>=0?activeWord:null;openWord(word,index);toast(state.saved.includes(word)?'已收藏到词本':'已取消收藏；学过的词仍会保留');break;}
     case 'learn':{const i=Number(button.dataset.index);if(!session.learned.includes(i))session.learned.push(i);save();const next=words().findIndex((_,j)=>!session.learned.includes(j));stopSpeech();if(next>=0){openWord(words()[next].word,next);}else{dialog.close();navigate('story');toast('今天的词都见过了，一起到故事里找找它们。');}break;}
@@ -270,6 +253,6 @@ window.addEventListener('pagehide',()=>{stopSpeech();cleanupRecording();});
 render();if(!storageIssue&&(!loaded.found||(!hadToday&&session)))save();else if(storageIssue)toast('无法读取旧进度，已暂停覆盖。请恢复已有备份。');
 if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>toast('离线缓存未启用，联网时仍可使用。'));
 
-document.querySelector('.page-footer').textContent='词间 · 20261207-1 · 发音修复';
+document.querySelector('.page-footer').textContent='词间 · 20261207-2 · 短文朗读修复';
 
 initCloud({storage:browserStorage,getState:()=>{if(storageIssue)throw Error('Unreadable local progress');return state;},applyState:next=>{persistProgress(browserStorage,next);state=next;storageIssue=false;saveFailed=false;today=dateKey();session=sessionFor(state,today,lessons.length);if(dialog.open)dialog.close();render();},download:(data,name)=>{const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`${name}-${dateKey()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}});
